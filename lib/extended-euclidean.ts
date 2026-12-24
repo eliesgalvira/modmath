@@ -1,5 +1,10 @@
 import type { Step, CalculationResult } from "@/types";
 
+function mod(n: number, m: number): number {
+  const r = n % m;
+  return r < 0 ? r + m : r;
+}
+
 /**
  * Computes the modular multiplicative inverse using the Extended Euclidean Algorithm.
  * 
@@ -18,7 +23,7 @@ export function extendedEuclidean(a: number, m: number): CalculationResult {
   const originalM = m;
   
   // Normalize a to be within [0, m-1]
-  a = ((a % m) + m) % m;
+  a = mod(a, m);
   
   const steps: Step[] = [];
   
@@ -84,7 +89,7 @@ export function extendedEuclidean(a: number, m: number): CalculationResult {
       inverse: null,
       gcd,
       steps,
-      bezoutIdentity: { s: old_s, t: old_t },
+      bezoutIdentity: { s: old_s, t: old_t - old_s * Math.floor(originalA / originalM) },
       normalized: null,
       originalA,
       originalM,
@@ -93,13 +98,13 @@ export function extendedEuclidean(a: number, m: number): CalculationResult {
   
   // Normalize the inverse to be in [0, m-1]
   const inverse = old_s;
-  const normalized = ((inverse % originalM) + originalM) % originalM;
+  const normalized = mod(inverse, originalM);
   
   return {
     inverse,
     gcd,
     steps,
-    bezoutIdentity: { s: old_s, t: old_t },
+    bezoutIdentity: { s: old_s, t: old_t - old_s * Math.floor(originalA / originalM) },
     normalized,
     originalA,
     originalM,

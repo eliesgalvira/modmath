@@ -18,6 +18,7 @@ export function parseCRTEquations(
   }
 
   const parsed: ParsedCRTEquation[] = [];
+  const parseInteger = (s: string) => (/^[+-]?\d+$/.test(s) ? Number(s) : NaN);
 
   for (let i = 0; i < equations.length; i++) {
     const eq = equations[i];
@@ -25,27 +26,36 @@ export function parseCRTEquations(
 
     // Parse b (coefficient) - default to 1 if empty
     const bStr = eq.b.trim();
-    const b = bStr === "" ? 1 : parseInt(bStr, 10);
+    const b = bStr === "" ? 1 : parseInteger(bStr);
     if (isNaN(b)) {
       return { valid: false, error: `Row ${rowNum}: coefficient 'b' must be a valid integer` };
     }
     if (b === 0) {
       return { valid: false, error: `Row ${rowNum}: coefficient 'b' cannot be zero` };
     }
+    if (!Number.isSafeInteger(b)) {
+      return { valid: false, error: `Row ${rowNum}: coefficient 'b' exceeds safe integer range` };
+    }
 
     // Parse a (remainder)
-    const a = parseInt(eq.a.trim(), 10);
+    const a = parseInteger(eq.a.trim());
     if (isNaN(a)) {
       return { valid: false, error: `Row ${rowNum}: remainder 'a' must be a valid integer` };
     }
+    if (!Number.isSafeInteger(a)) {
+      return { valid: false, error: `Row ${rowNum}: remainder 'a' exceeds safe integer range` };
+    }
 
     // Parse m (modulus)
-    const m = parseInt(eq.m.trim(), 10);
+    const m = parseInteger(eq.m.trim());
     if (isNaN(m)) {
       return { valid: false, error: `Row ${rowNum}: modulus 'm' must be a valid integer` };
     }
     if (m <= 1) {
       return { valid: false, error: `Row ${rowNum}: modulus 'm' must be greater than 1` };
+    }
+    if (!Number.isSafeInteger(m)) {
+      return { valid: false, error: `Row ${rowNum}: modulus 'm' exceeds safe integer range` };
     }
 
     parsed.push({ b, a, m });
@@ -81,6 +91,11 @@ function gcd(a: number, b: number): number {
   return a;
 }
 
+function modBig(n: bigint, m: bigint): bigint {
+  const r = n % m;
+  return r < BigInt(0) ? r + m : r;
+}
+
 /**
  * Transforms equation from bx ≡ a (mod m) to x ≡ a' (mod m)
  * by computing a' = a × b^(-1) mod m
@@ -97,7 +112,7 @@ function transformEquation(eq: ParsedCRTEquation): TransformedEquation {
   }
 
   // Calculate transformed remainder: a' = a × b^(-1) mod m
-  const transformedA = ((a * bInverse.normalized!) % m + m) % m;
+  const transformedA = Number(modBig(BigInt(a) * BigInt(bInverse.normalized!), BigInt(m)));
 
   return {
     original: eq,
@@ -122,7 +137,7 @@ export function solveCRT(equations: ParsedCRTEquation[]): CRTResult {
       transformedEquations.push({
         original: eq,
         bInverse: extendedEuclidean(1, eq.m), // Trivial inverse of 1
-        transformed: { a: ((eq.a % eq.m) + eq.m) % eq.m, m: eq.m },
+        transformed: { a: Number(modBig(BigInt(eq.a), BigInt(eq.m))), m: eq.m },
       });
     } else {
       transformedEquations.push(transformEquation(eq));
@@ -193,8 +208,9 @@ export function verifyCRTSolution(
 ): { equation: ParsedCRTEquation; result: bigint; expected: number; valid: boolean }[] {
   return equations.map((eq) => {
     // Check: b × solution mod m should equal a mod m
-    const result = (BigInt(eq.b) * solution) % BigInt(eq.m);
-    const expected = ((eq.a % eq.m) + eq.m) % eq.m;
+    const m = BigInt(eq.m);
+    const result = modBig(BigInt(eq.b) * solution, m);
+    const expected = Number(modBig(BigInt(eq.a), m));
     return {
       equation: eq,
       result,

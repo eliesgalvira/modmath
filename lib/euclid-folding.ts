@@ -107,10 +107,9 @@ export function generateSteps(
 
 export function beadCount(len: number): number {
   if (len <= 0) return 0;
-  if (len <= 100) return len;
-  if (len <= 1_000) return Math.floor(len / 10);
-  if (len <= 10_000) return Math.floor(len / 100);
-  return Math.floor(len / 1_000);
+  let unit = 1;
+  while (len / unit > 100) unit *= 10;
+  return Math.floor(len / unit);
 }
 
 // ── Scale (px per unit) ────────────────────────────────────────────────────
