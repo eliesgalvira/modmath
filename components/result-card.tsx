@@ -25,7 +25,7 @@ export function ResultCard({ result }: ResultCardProps) {
   };
 
   // Verification calculation
-  const verification = (originalA * normalized) % originalM;
+  const verification = Number((BigInt(originalA) * BigInt(normalized)) % BigInt(originalM));
 
   return (
     <div className="rounded-md border border-primary/20 bg-primary/5 p-4 space-y-3">
